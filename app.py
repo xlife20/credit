@@ -18,9 +18,7 @@ st.markdown("""
 st.title("📋 Rambursare Credit")
 
 SOLD_INI, DOBANDA, COMISION, RATA_STD = 28000.00, 0.075, 0.01, 484.12
-GITHUB_REPO = "xlife20/credit"
-CSV_PATH = "date_rambursare.csv"
-API_URL = f"https://github.com{GITHUB_REPO}/contents/{CSV_PATH}"
+API_URL = "https://" + "api." + "github.com" + "/repos/xlife20/credit/contents/date_rambursare.csv"
 
 def pnum(val):
     if val is None or (isinstance(val, float) and math.isnan(val)): return 0.0
