@@ -2,8 +2,22 @@ import streamlit as st
 import pandas as pd
 import requests, base64, io, math, re
 
-st.set_page_config(page_title="Scadențar Complet Calculat", layout="wide")
-st.title("📋 Scadențar Complet Calculat")
+st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
+
+# Antet cu logo-ul și numele băncii la Caixa / CaixaBank deasupra titlului
+st.markdown("""
+<div style="display: flex; align-items: center; gap: 14px; margin-bottom: -10px;">
+    <svg width="46" height="46" viewBox="0 0 100 100" xmlns="http://w3.org">
+        <circle cx="50" cy="50" r="48" fill="#007EAE"/>
+        <path d="M50 18 L57 38 L78 38 L61 50 L68 70 L50 58 L32 70 L39 50 L22 38 L43 38 Z" fill="#FFFFFF"/>
+        <circle cx="50" cy="12" r="5.5" fill="#F39200"/>
+        <circle cx="76" cy="26" r="5" fill="#E6007E"/>
+    </svg>
+    <span style="font-size: 28px; font-weight: 700; color: #007EAE; font-family: sans-serif;">CaixaBank <span style="font-weight: 400; color: #555;">| la Caixa</span></span>
+</div>
+""", unsafe_allow_html=True)
+
+st.title("📋 Rambursare Credit")
 
 SOLD_INI, DOBANDA, COMISION, RATA_STD = 28000.00, 0.075, 0.01, 484.12
 CSV_PATH = "date_rambursare.csv"
