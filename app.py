@@ -69,11 +69,13 @@ def calculeaza_scadentar(df_baza):
     rezultate = []
     sold_curent = SOLD_INITIAL_CREDIT
 
-    # 1. Calculăm dobânda totală a creditului inițial (fără nicio plată anticipată)
+    # 1. Calculăm scenariul inițial (fără nicio plată anticipată)
     sold_std = SOLD_INITIAL_CREDIT
     dobanda_totala_initiala = 17.26
+    luni_initiale = 1
     for _ in range(71):
         if sold_std > 0:
+            luni_initiale += 1
             d = round(sold_std * (DOBANDA_ANUALA / 12), 2)
             c = min(sold_std, round(RATA_STANDARD - d, 2))
             sold_std = round(sold_std - c, 2)
@@ -82,6 +84,7 @@ def calculeaza_scadentar(df_baza):
     # 2. Calculăm tabelul actual și proiecția până la final
     dobanda_proiectata_totala = 0.0
     sold_proiectie = SOLD_INITIAL_CREDIT
+    luni_proiectate = 0
 
     for idx, row in df_baza.iterrows():
         data_scad = row["Dată Scadență"]
@@ -118,6 +121,7 @@ def calculeaza_scadentar(df_baza):
 
         # Proiecție în fundal (dacă luna e goală, presupunem continuarea cu rata standard 484.12 EUR)
         if sold_proiectie > 0:
+            luni_proiectate += 1
             if idx == 0:
                 dob_p = 17.26
                 rata_p = rata if rata > 0 else 17.26
@@ -145,12 +149,13 @@ def calculeaza_scadentar(df_baza):
             sold_curent = sold_ramas
 
     dobanda_economisita = max(0.0, round(dobanda_totala_initiala - dobanda_proiectata_totala, 2))
-    return pd.DataFrame(rezultate), dobanda_economisita
+    luni_scurtate = max(0, luni_initiale - luni_proiectate)
+    return pd.DataFrame(rezultate), dobanda_economisita, luni_scurtate
 
 if "df_baza" not in st.session_state:
     st.session_state.df_baza = load_from_github()
 
-df_calculat, dobanda_economisita = calculeaza_scadentar(st.session_state.df_baza)
+df_calculat, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
 # Calcul totaluri exact pe plățile efectuate
 tot_rata = df_calculat["Rată Lunară Plătită"].sum()
@@ -168,7 +173,7 @@ cols[3].markdown(f"**{tot_dobanda:,.2f} EUR**")
 cols[4].markdown(f"**{tot_capital:,.2f} EUR**")
 cols[5].markdown(f"**{tot_anticipata:,.2f} EUR**")
 cols[6].markdown(f"**{tot_comision:,.2f} EUR**")
-cols[7].markdown(f"🟢 **Economisit: {dobanda_economisita:,.2f} EUR**")
+cols[7].markdown(f"🟢 **Economisit: {dobanda_economisita:,.2f} EUR**  \n⏱️ **Durată: -{luni_scurtate} luni**")
 
 edited_df = st.data_editor(
     df_calculat,
