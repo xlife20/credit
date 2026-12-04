@@ -69,8 +69,8 @@ def save_github(df):
         content = base64.b64encode(df[["Dată Scadență", "Rată Lunară Plătită", "Plată Anticipată", "Comision 1%"]].to_csv(index=False).encode("utf-8")).decode("utf-8")
         data = {"message": "Update scadentar", "content": content}
         if sha: data["sha"] = sha
-        res = requests.put(API_URL, headers=headers, json=data)
-        if res.status_code in:
+        res = requests.put(url=API_URL, headers=headers, json=data)
+        if res.status_code == 200 or res.status_code == 201:
             return True
         st.error(f"Răspuns GitHub ({res.status_code}): {res.json().get('message', '')}")
         return False
