@@ -18,7 +18,9 @@ st.markdown("""
 st.title("📋 Rambursare Credit")
 
 SOLD_INI, DOBANDA, COMISION, RATA_STD = 28000.00, 0.075, 0.01, 484.12
+GITHUB_REPO = "xlife20/credit"
 CSV_PATH = "date_rambursare.csv"
+API_URL = f"https://github.com{GITHUB_REPO}/contents/{CSV_PATH}"
 
 def pnum(val):
     if val is None or (isinstance(val, float) and math.isnan(val)): return 0.0
@@ -48,10 +50,8 @@ def get_default_df():
 
 def load_github():
     try:
-        repo = st.secrets["GITHUB_REPO"].strip()
         token = st.secrets["GITHUB_TOKEN"].strip()
-        url = f"https://github.com{repo}/contents/{CSV_PATH}"
-        r = requests.get(url, headers={"Authorization": f"token {token}"})
+        r = requests.get(API_URL, headers={"Authorization": f"token {token}"})
         if r.status_code == 200:
             df = pd.read_csv(io.StringIO(base64.b64decode(r.json()["content"]).decode("utf-8")))
             df.columns = [c.replace(" (Manual)", "") for c in df.columns]
@@ -62,17 +62,18 @@ def load_github():
 
 def save_github(df):
     try:
-        repo = st.secrets["GITHUB_REPO"].strip()
         token = st.secrets["GITHUB_TOKEN"].strip()
-        url = f"https://github.com{repo}/contents/{CSV_PATH}"
         headers = {"Authorization": f"token {token}"}
-        r = requests.get(url, headers=headers)
+        r = requests.get(API_URL, headers=headers)
         sha = r.json().get("sha") if r.status_code == 200 else None
         content = base64.b64encode(df[["Dată Scadență", "Rată Lunară Plătită", "Plată Anticipată", "Comision 1%"]].to_csv(index=False).encode("utf-8")).decode("utf-8")
         data = {"message": "Update scadentar", "content": content}
         if sha: data["sha"] = sha
-        res = requests.put(url, headers=headers, json=data)
-        return res.status_code in [200, 201]
+        res = requests.put(API_URL, headers=headers, json=data)
+        if res.status_code in:
+            return True
+        st.error(f"Răspuns GitHub ({res.status_code}): {res.json().get('message', '')}")
+        return False
     except Exception as e:
         st.error(f"Detaliu: {e}")
         return False
@@ -152,5 +153,3 @@ st.data_editor(df_v, column_config={"Dată Scadență": dis, "Sold Inițial": di
 if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
     if save_github(st.session_state.df_baza):
         st.success("✅ Modificările au fost salvate permanent!")
-    else:
-        st.error("❌ Eroare la salvare. Verifică Secrets în Streamlit.")
