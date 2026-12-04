@@ -203,13 +203,25 @@ def calculeaza_scadentar(df_baza):
     luni_scurtate = math.ceil(max(0.0, luni_initiale_exact - luni_proiectate_exact))
     return df_vizibil, dobanda_economisita, luni_scurtate
 
+# Funcție callback apelată automat de Streamlit la orice editare în tabel
+def proceseaza_editare():
+    editari = st.session_state["scadentar_editor"]["edited_rows"]
+    for idx_str, schimbari in editari.items():
+        idx = int(idx_str)
+        if "Rată Lunară Plătită" in schimbari:
+            st.session_state.df_baza.loc[idx, "Rată Lunară Plătită"] = parse_num(schimbari["Rată Lunară Plătită"])
+        if "Plată Anticipată" in schimbari:
+            ant_nou = parse_num(schimbari["Plată Anticipată"])
+            st.session_state.df_baza.loc[idx, "Plată Anticipată"] = ant_nou
+            if "Comision 1%" not in schimbari:
+                st.session_state.df_baza.loc[idx, "Comision 1%"] = round(ant_nou * COMISION_ANTICIPAT, 2) if ant_nou > 0 else 0.0
+        if "Comision 1%" in schimbari:
+            st.session_state.df_baza.loc[idx, "Comision 1%"] = parse_num(schimbari["Comision 1%"])
+
 if "df_baza" not in st.session_state:
     st.session_state.df_baza = load_from_github()
 else:
     st.session_state.df_baza = ensure_columns(st.session_state.df_baza)
-
-if "editor_version" not in st.session_state:
-    st.session_state.editor_version = 0
 
 df_vizibil, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
@@ -231,26 +243,7 @@ cols[7].markdown(f"🟢 **Economisit: {dobanda_economisita:,.2f} EUR**  \n⏱️
 
 inaltime_tabel = min(750, max(220, (len(df_vizibil) + 1) * 38))
 
-edited_df = st.data_editor(
+st.data_editor(
     df_vizibil,
     column_config={
         "Dată Scadență": st.column_config.TextColumn(disabled=True),
-        "Sold Inițial": st.column_config.TextColumn(disabled=True),
-        "Rată Lunară Plătită": st.column_config.TextColumn(disabled=False),
-        "Dobândă Lunară (7.5%)": st.column_config.TextColumn(disabled=True),
-        "Capital Rambursat": st.column_config.TextColumn(disabled=True),
-        "Plată Anticipată": st.column_config.TextColumn(disabled=False),
-        "Comision 1%": st.column_config.TextColumn(disabled=False),
-        "Sold Rămas": st.column_config.TextColumn(disabled=True),
-    },
-    use_container_width=True,
-    height=inaltime_tabel,
-    hide_index=True,
-    key=f"scadentar_principal_{st.session_state.editor_version}"
-)
-
-n = len(edited_df)
-schimbat = False
-for i in range(n):
-    r_nou = parse_num(edited_df.loc[i, "Rată Lunară Plătită"])
-    a_nou = parse_num(edited_df.loc[i, "Plată Anticipată"])
