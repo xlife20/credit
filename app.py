@@ -29,6 +29,18 @@ def fmt_eur(val):
         return ""
     return f"{val:,.2f} EUR"
 
+def ensure_columns(df):
+    for col in ["Rată Lunară Plătită", "Plată Anticipată"]:
+        if col not in df.columns:
+            df[col] = 0.0
+        else:
+            df[col] = df[col].apply(parse_num)
+    if "Comision 1%" not in df.columns:
+        df["Comision 1%"] = df["Plată Anticipată"].apply(lambda x: round(x * COMISION_ANTICIPAT, 2) if x > 0 else 0.0)
+    else:
+        df["Comision 1%"] = df["Comision 1%"].apply(parse_num)
+    return df
+
 def get_default_df():
     date_scadenta = ["29.01.2026"] + [
         d.strftime("%d.%m.%Y") for d in pd.date_range(start="2026-03-01", end="2032-01-01", freq="MS")
@@ -55,13 +67,7 @@ def load_from_github():
             df = pd.read_csv(io.StringIO(content))
             df.columns = [c.replace(" (Manual)", "") for c in df.columns]
             df = df[df["Dată Scadență"] != "TOTAL"].reset_index(drop=True)
-            for col in ["Rată Lunară Plătită", "Plată Anticipată"]:
-                df[col] = df[col].apply(parse_num)
-            if "Comision 1%" not in df.columns:
-                df["Comision 1%"] = df["Plată Anticipată"].apply(lambda x: round(x * COMISION_ANTICIPAT, 2) if x > 0 else 0.0)
-            else:
-                df["Comision 1%"] = df["Comision 1%"].apply(parse_num)
-            return df
+            return ensure_columns(df)
     except Exception:
         pass
     return get_default_df()
@@ -199,6 +205,8 @@ def calculeaza_scadentar(df_baza):
 
 if "df_baza" not in st.session_state:
     st.session_state.df_baza = load_from_github()
+else:
+    st.session_state.df_baza = ensure_columns(st.session_state.df_baza)
 
 df_vizibil, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
@@ -244,8 +252,4 @@ for i in range(n):
     r_nou = parse_num(edited_df.loc[i, "Rată Lunară Plătită"])
     a_nou = parse_num(edited_df.loc[i, "Plată Anticipată"])
     c_nou = parse_num(edited_df.loc[i, "Comision 1%"])
-
-    r_vechi = parse_num(st.session_state.df_baza.loc[i, "Rată Lunară Plătită"])
-    a_vechi = parse_num(st.session_state.df_baza.loc[i, "Plată Anticipată"])
-    c_vechi = parse_num(st.session_state.df_baza.loc[i, "Comision 1%"])
 
