@@ -19,7 +19,7 @@ def parse_num(val):
     if val is None or (isinstance(val, float) and math.isnan(val)):
         return 0.0
     s = str(val).replace("EUR", "").replace(",", "").strip()
-    if s == "" or s.lower() == "none" or s.lower() == "nan":
+    if s == "" or s.lower() in ["none", "nan"]:
         return 0.0
     m = re.search(r"[-+]?\d*\.?\d+", s)
     return float(m.group()) if m else 0.0
@@ -208,6 +208,9 @@ if "df_baza" not in st.session_state:
 else:
     st.session_state.df_baza = ensure_columns(st.session_state.df_baza)
 
+if "editor_version" not in st.session_state:
+    st.session_state.editor_version = 0
+
 df_vizibil, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
 tot_rata = sum(parse_num(x) for x in df_vizibil["Rată Lunară Plătită"])
@@ -243,7 +246,7 @@ edited_df = st.data_editor(
     use_container_width=True,
     height=inaltime_tabel,
     hide_index=True,
-    key="scadentar_principal"
+    key=f"scadentar_principal_{st.session_state.editor_version}"
 )
 
 n = len(edited_df)
@@ -251,5 +254,3 @@ schimbat = False
 for i in range(n):
     r_nou = parse_num(edited_df.loc[i, "Rată Lunară Plătită"])
     a_nou = parse_num(edited_df.loc[i, "Plată Anticipată"])
-    c_nou = parse_num(edited_df.loc[i, "Comision 1%"])
-
