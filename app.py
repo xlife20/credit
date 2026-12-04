@@ -10,9 +10,9 @@ st.title("📋 Scadențar Complet Calculat")
 SOLD_INITIAL_CREDIT = 28000.00
 DOBANDA_ANUALA = 0.075
 COMISION_ANTICIPAT = 0.01
+RATA_STANDARD = 484.12
 CSV_PATH = "date_rambursare.csv"
 
-# Date implicite (dacă nu există încă fișier salvat pe GitHub)
 def get_default_df():
     date_scadenta = ["29.01.2026"] + [
         d.strftime("%d.%m.%Y") for d in pd.date_range(start="2026-03-01", end="2032-01-01", freq="MS")
@@ -25,7 +25,6 @@ def get_default_df():
         "Plată Anticipată": anticipate_initiale,
     })
 
-# Citire date din GitHub
 def load_from_github():
     try:
         token = st.secrets["GITHUB_TOKEN"]
@@ -43,7 +42,6 @@ def load_from_github():
         pass
     return get_default_df()
 
-# Salvare date în GitHub
 def save_to_github(df):
     token = st.secrets["GITHUB_TOKEN"]
     repo = st.secrets["GITHUB_REPO"]
@@ -67,61 +65,74 @@ def save_to_github(df):
     put_r = requests.put(url, headers=headers, json=data)
     return put_r.status_code in [200, 201]
 
-# Funcție de calcul pentru întregul scadențar + dobânda economisită
 def calculeaza_scadentar(df_baza):
     rezultate = []
     sold_curent = SOLD_INITIAL_CREDIT
-    dobanda_economisita_total = 0.0
 
-    # Simulăm scadențarul standard (fără plăți anticipate, cu rata de 484.12 EUR) pentru comparație
-    sold_standard = SOLD_INITIAL_CREDIT
+    # 1. Calculăm dobânda totală a creditului inițial (fără nicio plată anticipată)
+    sold_std = SOLD_INITIAL_CREDIT
+    dobanda_totala_initiala = 17.26
+    for _ in range(71):
+        if sold_std > 0:
+            d = round(sold_std * (DOBANDA_ANUALA / 12), 2)
+            c = min(sold_std, round(RATA_STANDARD - d, 2))
+            sold_std = round(sold_std - c, 2)
+            dobanda_totala_initiala += d
+
+    # 2. Calculăm tabelul actual și proiecția până la final
+    dobanda_proiectata_totala = 0.0
+    sold_proiectie = SOLD_INITIAL_CREDIT
 
     for idx, row in df_baza.iterrows():
         data_scad = row["Dată Scadență"]
         rata = float(row["Rată Lunară Plătită"]) if pd.notnull(row["Rată Lunară Plătită"]) else 0.0
         anticipata = float(row["Plată Anticipată"]) if pd.notnull(row["Plată Anticipată"]) else 0.0
 
-        # Calcul real
-        if idx == 0:
-            dobanda = 17.26 if sold_curent > 0 else 0.0
-        else:
-            dobanda = round(sold_curent * (DOBANDA_ANUALA / 12), 2) if sold_curent > 0 else 0.0
+        # Afișare în tabel (doar pentru lunile cu plată introdusă)
+        if sold_curent > 0 and (rata > 0 or anticipata > 0):
+            if idx == 0:
+                dobanda = 17.26
+            else:
+                dobanda = round(sold_curent * (DOBANDA_ANUALA / 12), 2)
 
-        if rata > 0 and sold_curent > 0:
-            capital = round(max(0.0, rata - dobanda), 2)
+            capital = round(max(0.0, rata - dobanda), 2) if rata > 0 else 0.0
             if capital > sold_curent:
                 capital = sold_curent
-        else:
-            capital = 0.0
 
-        if anticipata > 0 and (sold_curent - capital) > 0:
-            if anticipata > (sold_curent - capital):
-                anticipata = round(sold_curent - capital, 2)
-            comision = round(anticipata * COMISION_ANTICIPAT, 2)
-        else:
-            anticipata = 0.0
-            comision = 0.0
-
-        sold_ramas = round(max(0.0, sold_curent - capital - anticipata), 2)
-
-        # Calcul standard paralel (fără anticipate)
-        if idx == 0:
-            dob_std = 17.26
-        else:
-            if sold_standard > 0:
-                dob_std = round(sold_standard * (DOBANDA_ANUALA / 12), 2)
-                cap_std = min(sold_standard, round(484.12 - dob_std, 2))
-                sold_standard = round(sold_standard - cap_std, 2)
+            if anticipata > 0 and (sold_curent - capital) > 0:
+                if anticipata > (sold_curent - capital):
+                    anticipata = round(sold_curent - capital, 2)
+                comision = round(anticipata * COMISION_ANTICIPAT, 2)
             else:
-                dob_std = 0.0
+                anticipata = 0.0
+                comision = 0.0
 
-        # Adunăm economia de dobândă doar pentru lunile în care ai introdus rate sau după închiderea creditului
-        if rata > 0 or sold_curent == 0:
-            dobanda_economisita_total += max(0.0, dob_std - dobanda)
+            sold_ramas = round(max(0.0, sold_curent - capital - anticipata), 2)
+            sold_ini_afisat = sold_curent
+        else:
+            dobanda = 0.0
+            capital = 0.0
+            comision = 0.0
+            sold_ramas = 0.0
+            sold_ini_afisat = sold_curent if sold_curent > 0 and idx > 0 and rezultate[-1]["Rată Lunară Plătită"] > 0 else 0.0
+
+        # Proiecție în fundal (dacă luna e goală, presupunem continuarea cu rata standard 484.12 EUR)
+        if sold_proiectie > 0:
+            if idx == 0:
+                dob_p = 17.26
+                rata_p = rata if rata > 0 else 17.26
+            else:
+                dob_p = round(sold_proiectie * (DOBANDA_ANUALA / 12), 2)
+                rata_p = rata if rata > 0 else RATA_STANDARD
+
+            cap_p = min(sold_proiectie, round(max(0.0, rata_p - dob_p), 2))
+            ant_p = min(sold_proiectie - cap_p, anticipata)
+            sold_proiectie = round(max(0.0, sold_proiectie - cap_p - ant_p), 2)
+            dobanda_proiectata_totala += dob_p
 
         rezultate.append({
             "Dată Scadență": data_scad,
-            "Sold Inițial": sold_curent,
+            "Sold Inițial": sold_ini_afisat,
             "Rată Lunară Plătită": rata,
             "Dobândă Lunară (7.5%)": dobanda,
             "Capital Rambursat": capital,
@@ -129,17 +140,19 @@ def calculeaza_scadentar(df_baza):
             "Comision 1%": comision,
             "Sold Rămas": sold_ramas
         })
-        sold_curent = sold_ramas
 
-    return pd.DataFrame(rezultate), round(dobanda_economisita_total, 2)
+        if rata > 0 or anticipata > 0:
+            sold_curent = sold_ramas
 
-# Inițializare date
+    dobanda_economisita = max(0.0, round(dobanda_totala_initiala - dobanda_proiectata_totala, 2))
+    return pd.DataFrame(rezultate), dobanda_economisita
+
 if "df_baza" not in st.session_state:
     st.session_state.df_baza = load_from_github()
 
 df_calculat, dobanda_economisita = calculeaza_scadentar(st.session_state.df_baza)
 
-# Calcul totaluri
+# Calcul totaluri exact pe plățile efectuate
 tot_rata = df_calculat["Rată Lunară Plătită"].sum()
 tot_dobanda = df_calculat["Dobândă Lunară (7.5%)"].sum()
 tot_capital = df_calculat["Capital Rambursat"].sum()
@@ -157,7 +170,6 @@ cols[5].markdown(f"**{tot_anticipata:,.2f} EUR**")
 cols[6].markdown(f"**{tot_comision:,.2f} EUR**")
 cols[7].markdown(f"🟢 **Economisit: {dobanda_economisita:,.2f} EUR**")
 
-# Tabelul principal editabil
 edited_df = st.data_editor(
     df_calculat,
     column_config={
@@ -176,7 +188,6 @@ edited_df = st.data_editor(
     key="scadentar_principal"
 )
 
-# Recalculare automată imediat ce modifici o celulă în tabel
 if not edited_df[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
     df_calculat[["Rată Lunară Plătită", "Plată Anticipată"]]
 ):
@@ -184,7 +195,6 @@ if not edited_df[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
     st.session_state.df_baza["Plată Anticipată"] = edited_df["Plată Anticipată"]
     st.rerun()
 
-# Butonul de salvare permanentă sub tabel
 if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
     if save_to_github(st.session_state.df_baza):
         st.success("✅ Modificările au fost salvate permanent!")
