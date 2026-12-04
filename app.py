@@ -67,7 +67,7 @@ def save_to_github(df):
     put_r = requests.put(url, headers=headers, json=data)
     return put_r.status_code in [200, 201]
 
-# Funcție de calcul pentru întregul scadențar + rândul TOTAL
+# Funcție de calcul pentru întregul scadențar
 def calculeaza_scadentar(df_baza):
     rezultate = []
     sold_curent = SOLD_INITIAL_CREDIT
@@ -111,21 +111,7 @@ def calculeaza_scadentar(df_baza):
         })
         sold_curent = sold_ramas
 
-    df_res = pd.DataFrame(rezultate)
-
-    # Adăugare rând TOTAL la final
-    total_row = pd.DataFrame([{
-        "Dată Scadență": "TOTAL",
-        "Sold Inițial": None,
-        "Rată Lunară Plătită": round(df_res["Rată Lunară Plătită"].sum(), 2),
-        "Dobândă Lunară (7.5%)": round(df_res["Dobândă Lunară (7.5%)"].sum(), 2),
-        "Capital Rambursat": round(df_res["Capital Rambursat"].sum(), 2),
-        "Plată Anticipată": round(df_res["Plată Anticipată"].sum(), 2),
-        "Comision 1%": round(df_res["Comision 1%"].sum(), 2),
-        "Sold Rămas": None
-    }])
-
-    return pd.concat([df_res, total_row], ignore_index=True)
+    return pd.DataFrame(rezultate)
 
 # Inițializare date
 if "df_baza" not in st.session_state:
@@ -133,7 +119,25 @@ if "df_baza" not in st.session_state:
 
 df_calculat = calculeaza_scadentar(st.session_state.df_baza)
 
-# Tabelul principal editabil cu rândul TOTAL inclus
+# Calcul totaluri
+tot_rata = df_calculat["Rată Lunară Plătită"].sum()
+tot_dobanda = df_calculat["Dobândă Lunară (7.5%)"].sum()
+tot_capital = df_calculat["Capital Rambursat"].sum()
+tot_anticipata = df_calculat["Plată Anticipată"].sum()
+tot_comision = df_calculat["Comision 1%"].sum()
+
+# Rândul TOTAL afișat fix deasupra antetului tabelului, aliniat pe coloane
+cols = st.columns(8)
+cols[0].markdown("**TOTAL**")
+cols[1].markdown("—")
+cols[2].markdown(f"**{tot_rata:,.2f} EUR**")
+cols[3].markdown(f"**{tot_dobanda:,.2f} EUR**")
+cols[4].markdown(f"**{tot_capital:,.2f} EUR**")
+cols[5].markdown(f"**{tot_anticipata:,.2f} EUR**")
+cols[6].markdown(f"**{tot_comision:,.2f} EUR**")
+cols[7].markdown("—")
+
+# Tabelul principal editabil (fără rândul TOTAL jos)
 edited_df = st.data_editor(
     df_calculat,
     column_config={
@@ -147,20 +151,17 @@ edited_df = st.data_editor(
         "Sold Rămas": st.column_config.NumberColumn(format="%.2f EUR", disabled=True),
     },
     use_container_width=True,
-    height=750,
+    height=720,
     hide_index=True,
     key="scadentar_principal"
 )
 
-# Extragem doar rândurile lunare (fără rândul TOTAL) pentru verificare și recalculare
-edited_lunare = edited_df.iloc[:-1].reset_index(drop=True)
-calculat_lunare = df_calculat.iloc[:-1].reset_index(drop=True)
-
-if not edited_lunare[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
-    calculat_lunare[["Rată Lunară Plătită", "Plată Anticipată"]]
+# Recalculare automată imediat ce modifici o celulă în tabel
+if not edited_df[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
+    df_calculat[["Rată Lunară Plătită", "Plată Anticipată"]]
 ):
-    st.session_state.df_baza["Rată Lunară Plătită"] = edited_lunare["Rată Lunară Plătită"]
-    st.session_state.df_baza["Plată Anticipată"] = edited_lunare["Plată Anticipată"]
+    st.session_state.df_baza["Rată Lunară Plătită"] = edited_df["Rată Lunară Plătită"]
+    st.session_state.df_baza["Plată Anticipată"] = edited_df["Plată Anticipată"]
     st.rerun()
 
 # Butonul de salvare permanentă sub tabel
