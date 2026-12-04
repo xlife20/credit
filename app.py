@@ -22,13 +22,13 @@ API_URL = "https://" + "api." + "github.com" + "/repos/xlife20/credit/contents/d
 
 def pnum(val):
     if val is None or (isinstance(val, float) and math.isnan(val)): return 0.0
-    s = str(val).replace("EUR", "").replace(",", "").strip()
+    s = str(val).replace("EUR", "").replace("€", "").replace(",", "").strip()
     if s == "" or s.lower() in ["none", "nan"]: return 0.0
     m = re.search(r"[-+]?\d*\.?\d+", s)
     return float(m.group()) if m else 0.0
 
 def feur(val):
-    return f"{val:,.2f} EUR" if val is not None and val > 0 else ""
+    return f"{val:,.2f} €" if val is not None and val > 0 else ""
 
 def ensure_cols(df):
     for c in ["Rată Lunară Plătită", "Plată Anticipată"]:
@@ -137,12 +137,12 @@ df_v, dob_ec, luni_sc = calculeaza(st.session_state.df_baza)
 
 cols = st.columns(8)
 cols[0].markdown("**TOTAL**"); cols[1].markdown("—")
-cols[2].markdown(f"**{sum(pnum(x) for x in df_v['Rată Lunară Plătită']):,.2f} EUR**")
-cols[3].markdown(f"**{sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)']):,.2f} EUR**")
-cols[4].markdown(f"**{sum(pnum(x) for x in df_v['Capital Rambursat']):,.2f} EUR**")
-cols[5].markdown(f"**{sum(pnum(x) for x in df_v['Plată Anticipată']):,.2f} EUR**")
-cols[6].markdown(f"**{sum(pnum(x) for x in df_v['Comision 1%']):,.2f} EUR**")
-cols[7].markdown(f"🟢 **Economisit: {dob_ec:,.2f} EUR**  \n⏱️ **Durată: -{luni_sc} luni**")
+cols[2].markdown(f"**{sum(pnum(x) for x in df_v['Rată Lunară Plătită']):,.2f} €**")
+cols[3].markdown(f"**{sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)']):,.2f} €**")
+cols[4].markdown(f"**{sum(pnum(x) for x in df_v['Capital Rambursat']):,.2f} €**")
+cols[5].markdown(f"**{sum(pnum(x) for x in df_v['Plată Anticipată']):,.2f} €**")
+cols[6].markdown(f"**{sum(pnum(x) for x in df_v['Comision 1%']):,.2f} €**")
+cols[7].markdown(f"🟢 **Economisit: {dob_ec:,.2f} €**  \n⏱️ **Durată: -{luni_sc} luni**")
 
 dis = st.column_config.TextColumn(disabled=True)
 edt = st.column_config.TextColumn(disabled=False)
