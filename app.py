@@ -38,7 +38,6 @@ def load_from_github():
             df = pd.read_csv(io.StringIO(content))
             df.columns = [c.replace(" (Manual)", "") for c in df.columns]
             df = df[df["Dată Scadență"] != "TOTAL"].reset_index(drop=True)
-            # Transformăm 0 în None pentru celule goale
             for col in ["Rată Lunară Plătită", "Plată Anticipată"]:
                 df[col] = df[col].apply(lambda x: float(x) if pd.notnull(x) and float(x) > 0 else None)
             return df
@@ -76,7 +75,6 @@ def calculeaza_scadentar(df_baza):
     rezultate = []
     sold_curent = SOLD_INITIAL_CREDIT
 
-    # 1. Calculăm scenariul inițial (fără nicio plată anticipată)
     sold_std = SOLD_INITIAL_CREDIT
     dobanda_totala_initiala = 17.26
     luni_initiale_exact = 1.0
@@ -92,7 +90,6 @@ def calculeaza_scadentar(df_baza):
                 sold_std = 0.0
             dobanda_totala_initiala += d
 
-    # 2. Calculăm tabelul actual și proiecția exactă până la final
     dobanda_proiectata_totala = 0.0
     sold_proiectie = SOLD_INITIAL_CREDIT
     luni_proiectate_exact = 0.0
@@ -135,7 +132,6 @@ def calculeaza_scadentar(df_baza):
             sold_ramas = 0.0
             sold_ini_afisat = sold_curent if (idx == ultimul_index_activ + 1 and sold_curent > 0) else 0.0
 
-        # Proiecție în fundal
         if sold_proiectie > 0:
             if idx == 0:
                 dob_p = 17.26
@@ -172,7 +168,6 @@ def calculeaza_scadentar(df_baza):
 
     df_complet = pd.DataFrame(rezultate)
 
-    # Păstrăm doar rândurile cu date + 1 rând nou pregătit pentru completare (dacă mai există sold de plată)
     nr_randuri_vizibile = ultimul_index_activ + 1
     if sold_curent > 0 and nr_randuri_vizibile < len(df_complet):
         nr_randuri_vizibile += 1
@@ -188,14 +183,12 @@ if "df_baza" not in st.session_state:
 
 df_vizibil, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
-# Calcul totaluri (ignorând celulele goale)
 tot_rata = df_vizibil["Rată Lunară Plătită"].fillna(0).sum()
 tot_dobanda = df_vizibil["Dobândă Lunară (7.5%)"].fillna(0).sum()
 tot_capital = df_vizibil["Capital Rambursat"].fillna(0).sum()
 tot_anticipata = df_vizibil["Plată Anticipată"].fillna(0).sum()
 tot_comision = df_vizibil["Comision 1%"].fillna(0).sum()
 
-# Rândul TOTAL deasupra antetului
 cols = st.columns(8)
 cols[0].markdown("**TOTAL**")
 cols[1].markdown("—")
@@ -206,7 +199,6 @@ cols[5].markdown(f"**{tot_anticipata:,.2f} EUR**")
 cols[6].markdown(f"**{tot_comision:,.2f} EUR**")
 cols[7].markdown(f"🟢 **Economisit: {dobanda_economisita:,.2f} EUR**  \n⏱️ **Durată: -{luni_scurtate} luni**")
 
-# Înălțime dinamică a tabelului în funcție de numărul de rânduri vizibile
 inaltime_tabel = min(750, max(200, (len(df_vizibil) + 1) * 38))
 
 edited_df = st.data_editor(
@@ -227,11 +219,20 @@ edited_df = st.data_editor(
     key="scadentar_principal"
 )
 
-# Verificăm modificările pe rândurile vizibile și actualizăm baza
 n = len(edited_df)
 baza_slice = st.session_state.df_baza.iloc[:n][["Rată Lunară Plătită", "Plată Anticipată"]].fillna(0.0)
 edit_slice = edited_df[["Rată Lunară Plătită", "Plată Anticipată"]].fillna(0.0)
 
 if not edit_slice.equals(baza_slice):
-    for col in ["Rată Lunară Plătită", "Plată Anticipată"]:
-        st.session_state.df_baza.loc[:n-1, col] = edited_df[col].apply(
+    for i in range(n):
+        r_val = edited_df.loc[i, "Rată Lunară Plătită"]
+        a_val = edited_df.loc[i, "Plată Anticipată"]
+        st.session_state.df_baza.loc[i, "Rată Lunară Plătită"] = float(r_val) if pd.notnull(r_val) and float(r_val) > 0 else None
+        st.session_state.df_baza.loc[i, "Plată Anticipată"] = float(a_val) if pd.notnull(a_val) and float(a_val) > 0 else None
+    st.rerun()
+
+if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
+    if save_to_github(st.session_state.df_baza):
+        st.success("✅ Modificările au fost salvate permanent!")
+    else:
+        st.error("❌ Eroare la salvare. Verifică GITHUB_TOKEN și GITHUB_REPO în Streamlit Secrets.")
