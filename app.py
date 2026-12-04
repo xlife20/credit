@@ -4,16 +4,15 @@ import requests, base64, io, math, re
 
 st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
 
-# Antet cu logo-ul și numele băncii la Caixa / CaixaBank deasupra titlului
+# Antet cu logo-ul oficial CaixaBank (ca pe caixabank.es) deasupra titlului
 st.markdown("""
-<div style="display: flex; align-items: center; gap: 14px; margin-bottom: -10px;">
-    <svg width="46" height="46" viewBox="0 0 100 100" xmlns="http://w3.org">
-        <circle cx="50" cy="50" r="48" fill="#007EAE"/>
-        <path d="M50 18 L57 38 L78 38 L61 50 L68 70 L50 58 L32 70 L39 50 L22 38 L43 38 Z" fill="#FFFFFF"/>
-        <circle cx="50" cy="12" r="5.5" fill="#F39200"/>
-        <circle cx="76" cy="26" r="5" fill="#E6007E"/>
+<div style="display: flex; align-items: center; gap: 10px; margin-bottom: -10px;">
+    <svg width="38" height="38" viewBox="0 0 100 100" xmlns="http://w3.org">
+        <path d="M46 28 C44 42 35 48 16 52 C34 55 41 62 32 82 C45 68 53 67 66 82 C58 63 65 55 84 52 C65 48 56 42 54 28 Z" fill="#007EAE"/>
+        <circle cx="50" cy="15" r="7.5" fill="#F3B200"/>
+        <circle cx="81" cy="34" r="6.5" fill="#E30613"/>
     </svg>
-    <span style="font-size: 28px; font-weight: 700; color: #007EAE; font-family: sans-serif;">CaixaBank <span style="font-weight: 400; color: #555;">| la Caixa</span></span>
+    <span style="font-size: 30px; font-weight: 700; color: #111111; font-family: 'Segoe UI', Arial, sans-serif; letter-spacing: -0.5px;">CaixaBank</span>
 </div>
 """, unsafe_allow_html=True)
 
