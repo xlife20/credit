@@ -36,8 +36,8 @@ def load_from_github():
         if r.status_code == 200:
             content = base64.b64decode(r.json()["content"]).decode("utf-8")
             df = pd.read_csv(io.StringIO(content))
-            # Compatibilitate dacă fișierul vechi avea "(Manual)" în numele coloanelor
             df.columns = [c.replace(" (Manual)", "") for c in df.columns]
+            df = df[df["Dată Scadență"] != "TOTAL"].reset_index(drop=True)
             return df
     except Exception:
         pass
@@ -67,7 +67,7 @@ def save_to_github(df):
     put_r = requests.put(url, headers=headers, json=data)
     return put_r.status_code in [200, 201]
 
-# Funcție de calcul pentru întregul scadențar
+# Funcție de calcul pentru întregul scadențar + rândul TOTAL
 def calculeaza_scadentar(df_baza):
     rezultate = []
     sold_curent = SOLD_INITIAL_CREDIT
@@ -111,7 +111,21 @@ def calculeaza_scadentar(df_baza):
         })
         sold_curent = sold_ramas
 
-    return pd.DataFrame(rezultate)
+    df_res = pd.DataFrame(rezultate)
+
+    # Adăugare rând TOTAL la final
+    total_row = pd.DataFrame([{
+        "Dată Scadență": "TOTAL",
+        "Sold Inițial": None,
+        "Rată Lunară Plătită": round(df_res["Rată Lunară Plătită"].sum(), 2),
+        "Dobândă Lunară (7.5%)": round(df_res["Dobândă Lunară (7.5%)"].sum(), 2),
+        "Capital Rambursat": round(df_res["Capital Rambursat"].sum(), 2),
+        "Plată Anticipată": round(df_res["Plată Anticipată"].sum(), 2),
+        "Comision 1%": round(df_res["Comision 1%"].sum(), 2),
+        "Sold Rămas": None
+    }])
+
+    return pd.concat([df_res, total_row], ignore_index=True)
 
 # Inițializare date
 if "df_baza" not in st.session_state:
@@ -119,7 +133,7 @@ if "df_baza" not in st.session_state:
 
 df_calculat = calculeaza_scadentar(st.session_state.df_baza)
 
-# Tabelul principal editabil (doar coloanele manuale pot fi modificate)
+# Tabelul principal editabil cu rândul TOTAL inclus
 edited_df = st.data_editor(
     df_calculat,
     column_config={
@@ -133,17 +147,20 @@ edited_df = st.data_editor(
         "Sold Rămas": st.column_config.NumberColumn(format="%.2f EUR", disabled=True),
     },
     use_container_width=True,
-    height=700,
+    height=750,
     hide_index=True,
     key="scadentar_principal"
 )
 
-# Recalculare automată imediat ce modifici o celulă în tabel
-if not edited_df[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
-    df_calculat[["Rată Lunară Plătită", "Plată Anticipată"]]
+# Extragem doar rândurile lunare (fără rândul TOTAL) pentru verificare și recalculare
+edited_lunare = edited_df.iloc[:-1].reset_index(drop=True)
+calculat_lunare = df_calculat.iloc[:-1].reset_index(drop=True)
+
+if not edited_lunare[["Rată Lunară Plătită", "Plată Anticipată"]].equals(
+    calculat_lunare[["Rată Lunară Plătită", "Plată Anticipată"]]
 ):
-    st.session_state.df_baza["Rată Lunară Plătită"] = edited_df["Rată Lunară Plătită"]
-    st.session_state.df_baza["Plată Anticipată"] = edited_df["Plată Anticipată"]
+    st.session_state.df_baza["Rată Lunară Plătită"] = edited_lunare["Rată Lunară Plătită"]
+    st.session_state.df_baza["Plată Anticipată"] = edited_lunare["Plată Anticipată"]
     st.rerun()
 
 # Butonul de salvare permanentă sub tabel
