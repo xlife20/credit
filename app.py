@@ -3,6 +3,7 @@ import pandas as pd
 import requests
 import base64
 import io
+import math
 
 st.set_page_config(page_title="Scadențar Complet Calculat", layout="wide")
 st.title("📋 Scadențar Complet Calculat")
@@ -72,66 +73,82 @@ def calculeaza_scadentar(df_baza):
     # 1. Calculăm scenariul inițial (fără nicio plată anticipată)
     sold_std = SOLD_INITIAL_CREDIT
     dobanda_totala_initiala = 17.26
-    luni_initiale = 1
+    luni_initiale_exact = 1.0
     for _ in range(71):
         if sold_std > 0:
-            luni_initiale += 1
             d = round(sold_std * (DOBANDA_ANUALA / 12), 2)
-            c = min(sold_std, round(RATA_STANDARD - d, 2))
-            sold_std = round(sold_std - c, 2)
+            cap_disponibil = round(RATA_STANDARD - d, 2)
+            if sold_std >= cap_disponibil:
+                luni_initiale_exact += 1.0
+                sold_std = round(sold_std - cap_disponibil, 2)
+            else:
+                luni_initiale_exact += sold_std / cap_disponibil
+                sold_std = 0.0
             dobanda_totala_initiala += d
 
-    # 2. Calculăm tabelul actual și proiecția până la final
+    # 2. Calculăm tabelul actual și proiecția exactă până la final
     dobanda_proiectata_totala = 0.0
     sold_proiectie = SOLD_INITIAL_CREDIT
-    luni_proiectate = 0
+    luni_proiectate_exact = 0.0
 
     for idx, row in df_baza.iterrows():
         data_scad = row["Dată Scadență"]
         rata = float(row["Rată Lunară Plătită"]) if pd.notnull(row["Rată Lunară Plătită"]) else 0.0
         anticipata = float(row["Plată Anticipată"]) if pd.notnull(row["Plată Anticipată"]) else 0.0
 
-        # Afișare în tabel (doar pentru lunile cu plată introdusă)
+        # Afișare în tabel
         if sold_curent > 0 and (rata > 0 or anticipata > 0):
             if idx == 0:
                 dobanda = 17.26
             else:
                 dobanda = round(sold_curent * (DOBANDA_ANUALA / 12), 2)
 
-            capital = round(max(0.0, rata - dobanda), 2) if rata > 0 else 0.0
-            if capital > sold_curent:
-                capital = sold_curent
+            capital_rata = round(max(0.0, rata - dobanda), 2) if rata > 0 else 0.0
+            if capital_rata > sold_curent:
+                capital_rata = sold_curent
 
-            if anticipata > 0 and (sold_curent - capital) > 0:
-                if anticipata > (sold_curent - capital):
-                    anticipata = round(sold_curent - capital, 2)
+            # Plata anticipată stinge direct capital suplimentar + comision 1% separat
+            if anticipata > 0 and (sold_curent - capital_rata) > 0:
+                if anticipata > (sold_curent - capital_rata):
+                    anticipata = round(sold_curent - capital_rata, 2)
                 comision = round(anticipata * COMISION_ANTICIPAT, 2)
             else:
                 anticipata = 0.0
                 comision = 0.0
 
-            sold_ramas = round(max(0.0, sold_curent - capital - anticipata), 2)
+            # Capitalul total rambursat în luna respectivă = capital din rată + plata anticipată
+            capital_total_luna = round(capital_rata + anticipata, 2)
+            sold_ramas = round(max(0.0, sold_curent - capital_total_luna), 2)
             sold_ini_afisat = sold_curent
         else:
             dobanda = 0.0
-            capital = 0.0
+            capital_total_luna = 0.0
             comision = 0.0
             sold_ramas = 0.0
             sold_ini_afisat = sold_curent if sold_curent > 0 and idx > 0 and rezultate[-1]["Rată Lunară Plătită"] > 0 else 0.0
 
-        # Proiecție în fundal (dacă luna e goală, presupunem continuarea cu rata standard 484.12 EUR)
+        # Proiecție în fundal pentru economia de dobândă și luni reduse
         if sold_proiectie > 0:
-            luni_proiectate += 1
             if idx == 0:
                 dob_p = 17.26
                 rata_p = rata if rata > 0 else 17.26
+                luni_proiectate_exact += 1.0
+                cap_p = round(max(0.0, rata_p - dob_p), 2)
+                ant_p = min(sold_proiectie - cap_p, anticipata)
+                sold_proiectie = round(max(0.0, sold_proiectie - cap_p - ant_p), 2)
             else:
                 dob_p = round(sold_proiectie * (DOBANDA_ANUALA / 12), 2)
                 rata_p = rata if rata > 0 else RATA_STANDARD
+                cap_disp = round(max(0.0, rata_p - dob_p), 2)
+                if sold_proiectie >= cap_disp:
+                    luni_proiectate_exact += 1.0
+                    cap_p = cap_disp
+                else:
+                    luni_proiectate_exact += (sold_proiectie / cap_disp) if cap_disp > 0 else 0.0
+                    cap_p = sold_proiectie
+                ant_p = min(sold_proiectie - cap_p, anticipata)
+                sold_proiectie = round(max(0.0, sold_proiectie - cap_p - ant_p), 2)
 
-            cap_p = min(sold_proiectie, round(max(0.0, rata_p - dob_p), 2))
-            ant_p = min(sold_proiectie - cap_p, anticipata)
-            sold_proiectie = round(max(0.0, sold_proiectie - cap_p - ant_p), 2)
             dobanda_proiectata_totala += dob_p
 
         rezultate.append({
@@ -139,7 +156,7 @@ def calculeaza_scadentar(df_baza):
             "Sold Inițial": sold_ini_afisat,
             "Rată Lunară Plătită": rata,
             "Dobândă Lunară (7.5%)": dobanda,
-            "Capital Rambursat": capital,
+            "Capital Rambursat": capital_total_luna,
             "Plată Anticipată": anticipata,
             "Comision 1%": comision,
             "Sold Rămas": sold_ramas
@@ -149,7 +166,7 @@ def calculeaza_scadentar(df_baza):
             sold_curent = sold_ramas
 
     dobanda_economisita = max(0.0, round(dobanda_totala_initiala - dobanda_proiectata_totala, 2))
-    luni_scurtate = max(0, luni_initiale - luni_proiectate)
+    luni_scurtate = math.ceil(max(0.0, luni_initiale_exact - luni_proiectate_exact))
     return pd.DataFrame(rezultate), dobanda_economisita, luni_scurtate
 
 if "df_baza" not in st.session_state:
@@ -157,14 +174,12 @@ if "df_baza" not in st.session_state:
 
 df_calculat, dobanda_economisita, luni_scurtate = calculeaza_scadentar(st.session_state.df_baza)
 
-# Calcul totaluri exact pe plățile efectuate
 tot_rata = df_calculat["Rată Lunară Plătită"].sum()
 tot_dobanda = df_calculat["Dobândă Lunară (7.5%)"].sum()
 tot_capital = df_calculat["Capital Rambursat"].sum()
 tot_anticipata = df_calculat["Plată Anticipată"].sum()
 tot_comision = df_calculat["Comision 1%"].sum()
 
-# Rândul TOTAL afișat fix deasupra antetului tabelului
 cols = st.columns(8)
 cols[0].markdown("**TOTAL**")
 cols[1].markdown("—")
