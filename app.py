@@ -4,7 +4,6 @@ import requests, base64, io, math, re
 
 st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
 
-# Antet cu logo-ul oficial CaixaBank (ca pe caixabank.es) deasupra titlului
 st.markdown("""
 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: -10px;">
     <svg width="38" height="38" viewBox="0 0 100 100" xmlns="http://w3.org">
@@ -49,8 +48,10 @@ def get_default_df():
 
 def load_github():
     try:
-        url = f"https://github.com{st.secrets['GITHUB_REPO']}/contents/{CSV_PATH}"
-        r = requests.get(url, headers={"Authorization": f"token {st.secrets['GITHUB_TOKEN']}"})
+        repo = st.secrets["GITHUB_REPO"].strip()
+        token = st.secrets["GITHUB_TOKEN"].strip()
+        url = f"https://github.com{repo}/contents/{CSV_PATH}"
+        r = requests.get(url, headers={"Authorization": f"token {token}"})
         if r.status_code == 200:
             df = pd.read_csv(io.StringIO(base64.b64decode(r.json()["content"]).decode("utf-8")))
             df.columns = [c.replace(" (Manual)", "") for c in df.columns]
@@ -60,14 +61,21 @@ def load_github():
     return get_default_df()
 
 def save_github(df):
-    url = f"https://github.com{st.secrets['GITHUB_REPO']}/contents/{CSV_PATH}"
-    headers = {"Authorization": f"token {st.secrets['GITHUB_TOKEN']}"}
-    r = requests.get(url, headers=headers)
-    sha = r.json().get("sha") if r.status_code == 200 else None
-    content = base64.b64encode(df[["Dată Scadență", "Rată Lunară Plătită", "Plată Anticipată", "Comision 1%"]].to_csv(index=False).encode("utf-8")).decode("utf-8")
-    data = {"message": "Update scadentar", "content": content}
-    if sha: data["sha"] = sha
-    return requests.put(url, headers=headers, json=data).status_code in [200, 201]
+    try:
+        repo = st.secrets["GITHUB_REPO"].strip()
+        token = st.secrets["GITHUB_TOKEN"].strip()
+        url = f"https://github.com{repo}/contents/{CSV_PATH}"
+        headers = {"Authorization": f"token {token}"}
+        r = requests.get(url, headers=headers)
+        sha = r.json().get("sha") if r.status_code == 200 else None
+        content = base64.b64encode(df[["Dată Scadență", "Rată Lunară Plătită", "Plată Anticipată", "Comision 1%"]].to_csv(index=False).encode("utf-8")).decode("utf-8")
+        data = {"message": "Update scadentar", "content": content}
+        if sha: data["sha"] = sha
+        res = requests.put(url, headers=headers, json=data)
+        return res.status_code in [200, 201]
+    except Exception as e:
+        st.error(f"Detaliu: {e}")
+        return False
 
 def calculeaza(df_baza):
     rez, sold_c, sold_s, dob_ini, luni_ini = [], SOLD_INI, SOLD_INI, 17.26, 1.0
@@ -142,4 +150,7 @@ edt = st.column_config.TextColumn(disabled=False)
 st.data_editor(df_v, column_config={"Dată Scadență": dis, "Sold Inițial": dis, "Rată Lunară Plătită": edt, "Dobândă Lunară (7.5%)": dis, "Capital Rambursat": dis, "Plată Anticipată": edt, "Comision 1%": edt, "Sold Rămas": dis}, use_container_width=True, height=min(750, max(220, (len(df_v) + 1) * 38)), hide_index=True, key="ed", on_change=on_edit)
 
 if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
-    st.success("✅ Modificările au fost salvate permanent!") if save_github(st.session_state.df_baza) else st.error("❌ Eroare la salvare.")
+    if save_github(st.session_state.df_baza):
+        st.success("✅ Modificările au fost salvate permanent!")
+    else:
+        st.error("❌ Eroare la salvare. Verifică Secrets în Streamlit.")
