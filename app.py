@@ -4,14 +4,53 @@ import requests, base64, io, math, re
 
 st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
 
+# Stiluri CSS pentru fundal negru și lipirea liniei TOTAL de antetul tabelului
 st.markdown("""
+<style>
+    /* Fundal negru general */
+    .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
+        background-color: #000000 !important;
+        color: #FFFFFF !important;
+    }
+    
+    /* Text alb pentru titluri și paragrafe */
+    h1, h2, h3, p, span, div, label {
+        color: #FFFFFF;
+    }
+
+    /* Stilizare bară TOTAL ca parte a antetului */
+    .total-bar-container {
+        background-color: #16181D;
+        border: 1px solid #30333D;
+        border-bottom: none;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: -16px !important; /* Lipește linia de tabel */
+        font-size: 14px;
+    }
+
+    /* Elimină spațiul de deasupra tabelului și rotunjirea de sus */
+    [data-testid="stDataFrame"] {
+        margin-top: 0px !important;
+        border-top-left-radius: 0px !important;
+        border-top-right-radius: 0px !important;
+    }
+    
+    [data-testid="stDataFrame"] > div {
+        border-top-left-radius: 0px !important;
+        border-top-right-radius: 0px !important;
+        border-top: 1px solid #30333D !important;
+    }
+</style>
+
 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: -10px;">
     <svg width="38" height="38" viewBox="0 0 100 100" xmlns="http://w3.org">
         <path d="M46 28 C44 42 35 48 16 52 C34 55 41 62 32 82 C45 68 53 67 66 82 C58 63 65 55 84 52 C65 48 56 42 54 28 Z" fill="#007EAE"/>
         <circle cx="50" cy="15" r="7.5" fill="#F3B200"/>
         <circle cx="81" cy="34" r="6.5" fill="#E30613"/>
     </svg>
-    <span style="font-size: 30px; font-weight: 700; color: #111111; font-family: 'Segoe UI', Arial, sans-serif; letter-spacing: -0.5px;">CaixaBank</span>
+    <span style="font-size: 30px; font-weight: 700; color: #FFFFFF; font-family: 'Segoe UI', Arial, sans-serif; letter-spacing: -0.5px;">CaixaBank</span>
 </div>
 """, unsafe_allow_html=True)
 
@@ -135,18 +174,52 @@ def on_edit():
 st.session_state.df_baza = load_github() if "df_baza" not in st.session_state else ensure_cols(st.session_state.df_baza)
 df_v, dob_ec, luni_sc = calculeaza(st.session_state.df_baza)
 
-cols = st.columns(8)
-cols[0].markdown("**TOTAL**"); cols[1].markdown("—")
-cols[2].markdown(f"**{sum(pnum(x) for x in df_v['Rată Lunară Plătită']):,.2f} €**")
-cols[3].markdown(f"**{sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)']):,.2f} €**")
-cols[4].markdown(f"**{sum(pnum(x) for x in df_v['Capital Rambursat']):,.2f} €**")
-cols[5].markdown(f"**{sum(pnum(x) for x in df_v['Plată Anticipată']):,.2f} €**")
-cols[6].markdown(f"**{sum(pnum(x) for x in df_v['Comision 1%']):,.2f} €**")
-cols[7].markdown(f"🟢 **Economisit: {dob_ec:,.2f} €**  \n⏱️ **Durată: -{luni_sc} luni**")
+# Calcul totaluri
+tot_rata = sum(pnum(x) for x in df_v['Rată Lunară Plătită'])
+tot_dob = sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)'])
+tot_cap = sum(pnum(x) for x in df_v['Capital Rambursat'])
+tot_ant = sum(pnum(x) for x in df_v['Plată Anticipată'])
+tot_com = sum(pnum(x) for x in df_v['Comision 1%'])
+
+# Afișare linie TOTAL lipită de antetul tabelului
+st.markdown(f"""
+<div class="total-bar-container">
+    <div style="display: grid; grid-template-columns: repeat(8, 1fr); align-items: center; gap: 8px;">
+        <div><strong>TOTAL</strong></div>
+        <div>—</div>
+        <div><strong>{tot_rata:,.2f} €</strong></div>
+        <div><strong>{tot_dob:,.2f} €</strong></div>
+        <div><strong>{tot_cap:,.2f} €</strong></div>
+        <div><strong>{tot_ant:,.2f} €</strong></div>
+        <div><strong>{tot_com:,.2f} €</strong></div>
+        <div style="line-height: 1.3;">
+            <span style="color: #4ADE80; font-weight: bold;">🟢 Economisit: {dob_ec:,.2f} €</span><br>
+            <span style="color: #60A5FA; font-weight: bold;">⏱️ Durată: -{luni_sc} luni</span>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 dis = st.column_config.TextColumn(disabled=True)
 edt = st.column_config.TextColumn(disabled=False)
-st.data_editor(df_v, column_config={"Dată Scadență": dis, "Sold Inițial": dis, "Rată Lunară Plătită": edt, "Dobândă Lunară (7.5%)": dis, "Capital Rambursat": dis, "Plată Anticipată": edt, "Comision 1%": edt, "Sold Rămas": dis}, use_container_width=True, height=min(750, max(220, (len(df_v) + 1) * 38)), hide_index=True, key="ed", on_change=on_edit)
+st.data_editor(
+    df_v,
+    column_config={
+        "Dată Scadență": dis,
+        "Sold Inițial": dis,
+        "Rată Lunară Plătită": edt,
+        "Dobândă Lunară (7.5%)": dis,
+        "Capital Rambursat": dis,
+        "Plată Anticipată": edt,
+        "Comision 1%": edt,
+        "Sold Rămas": dis
+    },
+    use_container_width=True,
+    height=min(750, max(220, (len(df_v) + 1) * 38)),
+    hide_index=True,
+    key="ed",
+    on_change=on_edit
+)
 
 if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
     if save_github(st.session_state.df_baza):
