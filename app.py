@@ -4,7 +4,12 @@ import requests, base64, io, math, re
 
 st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
 
-# Stiluri CSS pentru fundal negru și lipirea liniei TOTAL de antetul tabelului
+# Paleta de culori preluată din imagine:
+# Fundal principal: #000000 (Negru)
+# Antet & Total: #2B2B2B (Gri antracit închis)
+# Verde aprins (accent): #39FF14 / #32CD32
+# Verde închis rânduri: #1B3B13 și #244D19
+
 st.markdown("""
 <style>
     /* Fundal negru general */
@@ -13,24 +18,35 @@ st.markdown("""
         color: #FFFFFF !important;
     }
     
-    /* Text alb pentru titluri și paragrafe */
     h1, h2, h3, p, span, div, label {
         color: #FFFFFF;
     }
 
-    /* Stilizare bară TOTAL ca parte a antetului */
+    /* Bara TOTAL lipită de antet - Stil gri antracit ca în tabelul din poză */
     .total-bar-container {
-        background-color: #16181D;
-        border: 1px solid #30333D;
-        border-bottom: none;
-        border-top-left-radius: 8px;
-        border-top-right-radius: 8px;
+        background-color: #2B2B2B;
+        border: 1px solid #4A4A4A;
+        border-bottom: 2px solid #32CD32;
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
         padding: 10px 14px;
-        margin-bottom: -16px !important; /* Lipește linia de tabel */
+        margin-bottom: -16px !important;
         font-size: 14px;
+        font-family: 'Segoe UI', Arial, sans-serif;
     }
 
-    /* Elimină spațiul de deasupra tabelului și rotunjirea de sus */
+    .total-label {
+        color: #32CD32 !important;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+    }
+
+    .total-value {
+        color: #FFFFFF !important;
+        font-weight: 700;
+    }
+
+    /* Lipire tabel de bara de total */
     [data-testid="stDataFrame"] {
         margin-top: 0px !important;
         border-top-left-radius: 0px !important;
@@ -40,7 +56,20 @@ st.markdown("""
     [data-testid="stDataFrame"] > div {
         border-top-left-radius: 0px !important;
         border-top-right-radius: 0px !important;
-        border-top: 1px solid #30333D !important;
+        border: 1px solid #4A4A4A !important;
+        border-top: none !important;
+    }
+
+    /* Stil buton salvare în nuanța verde din imagine */
+    div.stButton > button[kind="primary"] {
+        background-color: #244D19 !important;
+        color: #FFFFFF !important;
+        border: 1px solid #32CD32 !important;
+        font-weight: bold;
+    }
+    div.stButton > button[kind="primary"]:hover {
+        background-color: #32CD32 !important;
+        color: #000000 !important;
     }
 </style>
 
@@ -181,46 +210,22 @@ tot_cap = sum(pnum(x) for x in df_v['Capital Rambursat'])
 tot_ant = sum(pnum(x) for x in df_v['Plată Anticipată'])
 tot_com = sum(pnum(x) for x in df_v['Comision 1%'])
 
-# Afișare linie TOTAL lipită de antetul tabelului
+# Afișare linie TOTAL stilizată ca în imagine
 st.markdown(f"""
 <div class="total-bar-container">
     <div style="display: grid; grid-template-columns: repeat(8, 1fr); align-items: center; gap: 8px;">
-        <div><strong>TOTAL</strong></div>
-        <div>—</div>
-        <div><strong>{tot_rata:,.2f} €</strong></div>
-        <div><strong>{tot_dob:,.2f} €</strong></div>
-        <div><strong>{tot_cap:,.2f} €</strong></div>
-        <div><strong>{tot_ant:,.2f} €</strong></div>
-        <div><strong>{tot_com:,.2f} €</strong></div>
+        <div class="total-label">TOTAL</div>
+        <div style="color: #888888;">—</div>
+        <div class="total-value">{tot_rata:,.2f} €</div>
+        <div class="total-value">{tot_dob:,.2f} €</div>
+        <div class="total-value">{tot_cap:,.2f} €</div>
+        <div class="total-value">{tot_ant:,.2f} €</div>
+        <div class="total-value">{tot_com:,.2f} €</div>
         <div style="line-height: 1.3;">
-            <span style="color: #4ADE80; font-weight: bold;">🟢 Economisit: {dob_ec:,.2f} €</span><br>
-            <span style="color: #60A5FA; font-weight: bold;">⏱️ Durată: -{luni_sc} luni</span>
+            <span style="color: #32CD32; font-weight: bold;">Economisit: {dob_ec:,.2f} €</span><br>
+            <span style="color: #FFFFFF; font-weight: bold;">Durată: -{luni_sc} luni</span>
         </div>
     </div>
 </div>
 """, unsafe_allow_html=True)
 
-dis = st.column_config.TextColumn(disabled=True)
-edt = st.column_config.TextColumn(disabled=False)
-st.data_editor(
-    df_v,
-    column_config={
-        "Dată Scadență": dis,
-        "Sold Inițial": dis,
-        "Rată Lunară Plătită": edt,
-        "Dobândă Lunară (7.5%)": dis,
-        "Capital Rambursat": dis,
-        "Plată Anticipată": edt,
-        "Comision 1%": edt,
-        "Sold Rămas": dis
-    },
-    use_container_width=True,
-    height=min(750, max(220, (len(df_v) + 1) * 38)),
-    hide_index=True,
-    key="ed",
-    on_change=on_edit
-)
-
-if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
-    if save_github(st.session_state.df_baza):
-        st.success("✅ Modificările au fost salvate permanent!")
