@@ -4,15 +4,8 @@ import requests, base64, io, math, re
 
 st.set_page_config(page_title="Rambursare Credit - CaixaBank", layout="wide")
 
-# Paleta de culori preluată din imagine:
-# Fundal principal: #000000 (Negru)
-# Antet & Total: #2B2B2B (Gri antracit închis)
-# Verde aprins (accent): #39FF14 / #32CD32
-# Verde închis rânduri: #1B3B13 și #244D19
-
 st.markdown("""
 <style>
-    /* Fundal negru general */
     .stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {
         background-color: #000000 !important;
         color: #FFFFFF !important;
@@ -22,7 +15,6 @@ st.markdown("""
         color: #FFFFFF;
     }
 
-    /* Bara TOTAL lipită de antet - Stil gri antracit ca în tabelul din poză */
     .total-bar-container {
         background-color: #2B2B2B;
         border: 1px solid #4A4A4A;
@@ -46,7 +38,6 @@ st.markdown("""
         font-weight: 700;
     }
 
-    /* Lipire tabel de bara de total */
     [data-testid="stDataFrame"] {
         margin-top: 0px !important;
         border-top-left-radius: 0px !important;
@@ -60,7 +51,6 @@ st.markdown("""
         border-top: none !important;
     }
 
-    /* Stil buton salvare în nuanța verde din imagine */
     div.stButton > button[kind="primary"] {
         background-color: #244D19 !important;
         color: #FFFFFF !important;
@@ -203,14 +193,12 @@ def on_edit():
 st.session_state.df_baza = load_github() if "df_baza" not in st.session_state else ensure_cols(st.session_state.df_baza)
 df_v, dob_ec, luni_sc = calculeaza(st.session_state.df_baza)
 
-# Calcul totaluri
 tot_rata = sum(pnum(x) for x in df_v['Rată Lunară Plătită'])
 tot_dob = sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)'])
 tot_cap = sum(pnum(x) for x in df_v['Capital Rambursat'])
 tot_ant = sum(pnum(x) for x in df_v['Plată Anticipată'])
 tot_com = sum(pnum(x) for x in df_v['Comision 1%'])
 
-# Afișare linie TOTAL stilizată ca în imagine
 st.markdown(f"""
 <div class="total-bar-container">
     <div style="display: grid; grid-template-columns: repeat(8, 1fr); align-items: center; gap: 8px;">
@@ -228,4 +216,25 @@ st.markdown(f"""
     </div>
 </div>
 """, unsafe_allow_html=True)
+
+dis = st.column_config.TextColumn(disabled=True)
+edt = st.column_config.TextColumn(disabled=False)
+st.data_editor(
+    df_v,
+    column_config={
+        "Dată Scadență": dis,
+        "Sold Inițial": dis,
+        "Rată Lunară Plătită": edt,
+        "Dobândă Lunară (7.5%)": dis,
+        "Capital Rambursat": dis,
+        "Plată Anticipată": edt,
+        "Comision 1%": edt,
+        "Sold Rămas": dis
+    },
+    use_container_width=True,
+    height=min(750, max(220, (len(df_v) + 1) * 38)),
+    hide_index=True,
+    key="ed",
+    on_change=on_edit
+)
 
