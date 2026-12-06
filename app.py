@@ -15,65 +15,45 @@ st.markdown("""
         color: #FFFFFF;
     }
 
-    .custom-table-wrapper {
-        width: 100%;
-        overflow-x: auto;
+    /* Bara TOTAL lipită de antetul tabelului */
+    .total-bar-container {
+        background-color: #2B2B2B;
         border: 1px solid #4A4A4A;
-        border-radius: 6px;
-        margin-bottom: 16px;
+        border-bottom: 2px solid #32CD32;
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
+        padding: 10px 14px;
+        margin-bottom: -16px !important;
+        font-size: 14px;
         font-family: 'Segoe UI', Arial, sans-serif;
     }
 
-    .custom-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 14px;
-        text-align: left;
-    }
-
-    .custom-table tr.total-row {
-        background-color: #2B2B2B;
-        border-bottom: 2px solid #32CD32;
-    }
-    .custom-table tr.total-row td {
-        padding: 10px 12px;
+    .total-label {
+        color: #32CD32 !important;
         font-weight: 700;
-        color: #FFFFFF;
-        border-right: 1px solid #3D3D3D;
-    }
-    .custom-table tr.total-row td.total-title {
-        color: #32CD32;
         letter-spacing: 0.5px;
     }
 
-    .custom-table thead th {
-        background-color: #2B2B2B;
-        color: #32CD32;
+    .total-value {
+        color: #FFFFFF !important;
         font-weight: 700;
-        padding: 10px 12px;
-        border-bottom: 2px solid #142B0E;
-        border-right: 1px solid #3D3D3D;
-        white-space: nowrap;
     }
 
-    .custom-table tbody tr:nth-child(odd) {
-        background-color: #1B3B13;
+    /* Lipire tabel editabil de bara TOTAL */
+    [data-testid="stDataFrame"] {
+        margin-top: 0px !important;
+        border-top-left-radius: 0px !important;
+        border-top-right-radius: 0px !important;
     }
-    .custom-table tbody tr:nth-child(even) {
-        background-color: #244D19;
-    }
-    .custom-table tbody tr:hover {
-        background-color: #2E6320;
-    }
-
-    .custom-table tbody td {
-        padding: 8px 12px;
-        color: #FFFFFF;
-        border-bottom: 1px solid #142B0E;
-        border-right: 1px solid #142B0E;
-        white-space: nowrap;
+    
+    [data-testid="stDataFrame"] > div {
+        border-top-left-radius: 0px !important;
+        border-top-right-radius: 0px !important;
+        border: 1px solid #4A4A4A !important;
+        border-top: none !important;
     }
 
+    /* Stil buton salvare */
     div.stButton > button[kind="primary"] {
         background-color: #244D19 !important;
         color: #FFFFFF !important;
@@ -203,6 +183,16 @@ def calculeaza(df_baza):
     n_vis = ult_idx + 2 if (sold_c > 0 and ult_idx + 1 < len(df_c)) else ult_idx + 1
     return df_c.iloc[:n_vis].copy(), max(0.0, round(dob_ini - dob_p_tot, 2)), math.ceil(max(0.0, luni_ini - luni_p))
 
+def on_edit():
+    for idx_s, sch in st.session_state["ed"]["edited_rows"].items():
+        i = int(idx_s)
+        if "Rată Lunară Plătită" in sch: st.session_state.df_baza.loc[i, "Rată Lunară Plătită"] = pnum(sch["Rată Lunară Plătită"])
+        if "Plată Anticipată" in sch:
+            an = pnum(sch["Plată Anticipată"])
+            st.session_state.df_baza.loc[i, "Plată Anticipată"] = an
+            if "Comision 1%" not in sch: st.session_state.df_baza.loc[i, "Comision 1%"] = round(an * COMISION, 2) if an > 0 else 0.0
+        if "Comision 1%" in sch: st.session_state.df_baza.loc[i, "Comision 1%"] = pnum(sch["Comision 1%"])
+
 st.session_state.df_baza = load_github() if "df_baza" not in st.session_state else ensure_cols(st.session_state.df_baza)
 df_v, dob_ec, luni_sc = calculeaza(st.session_state.df_baza)
 
@@ -212,40 +202,36 @@ tot_cap = sum(pnum(x) for x in df_v['Capital Rambursat'])
 tot_ant = sum(pnum(x) for x in df_v['Plată Anticipată'])
 tot_com = sum(pnum(x) for x in df_v['Comision 1%'])
 
-cols_list = ["Dată Scadență", "Sold Inițial", "Rată Lunară Plătită", "Dobândă Lunară (7.5%)", "Capital Rambursat", "Plată Anticipată", "Comision 1%", "Sold Rămas"]
+st.markdown(f"""
+<div class="total-bar-container">
+    <div style="display: grid; grid-template-columns: repeat(8, 1fr); align-items: center; gap: 8px;">
+        <div class="total-label">TOTAL</div>
+        <div style="color: #888888;">—</div>
+        <div class="total-value">{tot_rata:,.2f} €</div>
+        <div class="total-value">{tot_dob:,.2f} €</div>
+        <div class="total-value">{tot_cap:,.2f} €</div>
+        <div class="total-value">{tot_ant:,.2f} €</div>
+        <div class="total-value">{tot_com:,.2f} €</div>
+        <div style="line-height: 1.3;">
+            <span style="color: #32CD32; font-weight: bold;">Economisit: {dob_ec:,.2f} €</span><br>
+            <span style="color: #FFFFFF; font-weight: bold;">Durată: -{luni_sc} luni</span>
+        </div>
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
-html_parts = [
-    '<div class="custom-table-wrapper"><table class="custom-table"><thead>',
-    '<tr class="total-row">',
-    '<td class="total-title">TOTAL</td>',
-    '<td style="color:#888888;">—</td>',
-    f'<td>{tot_rata:,.2f} €</td>',
-    f'<td>{tot_dob:,.2f} €</td>',
-    f'<td>{tot_cap:,.2f} €</td>',
-    f'<td>{tot_ant:,.2f} €</td>',
-    f'<td>{tot_com:,.2f} €</td>',
-    f'<td style="line-height: 1.3;"><span style="color: #32CD32;">Economisit: {dob_ec:,.2f} €</span><br><span style="color: #FFFFFF;">Durată: -{luni_sc} luni</span></td>',
-    '</tr><tr>'
-]
-
-for col in cols_list:
-    html_parts.append(f'<th>{col}</th>')
-
-html_parts.append('</tr></thead><tbody>')
-
-for _, r in df_v.iterrows():
-    html_parts.append('<tr>')
-    for col in cols_list:
-        html_parts.append(f'<td>{r[col]}</td>')
-    html_parts.append('</tr>')
-
-html_parts.append('</tbody></table></div>')
-st.markdown("".join(html_parts), unsafe_allow_html=True)
-
-with st.expander("✏️ Editează Rate / Plăți Anticipate", expanded=False):
-    def on_edit():
-        for idx_s, sch in st.session_state["ed"]["edited_rows"].items():
-            i = int(idx_s)
-            if "Rată Lunară Plătită" in sch: st.session_state.df_baza.loc[i, "Rată Lunară Plătită"] = pnum(sch["Rată Lunară Plătită"])
-            if "Plată Anticipată" in sch:
-                an = pnum(sch["Plată Anticipată"])
+dis = st.column_config.TextColumn(disabled=True)
+edt = st.column_config.TextColumn(disabled=False)
+st.data_editor(
+    df_v,
+    column_config={
+        "Dată Scadență": dis,
+        "Sold Inițial": dis,
+        "Rată Lunară Plătită": edt,
+        "Dobândă Lunară (7.5%)": dis,
+        "Capital Rambursat": dis,
+        "Plată Anticipată": edt,
+        "Comision 1%": edt,
+        "Sold Rămas": dis
+    },
+    use_container_width=True,
