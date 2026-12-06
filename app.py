@@ -15,7 +15,6 @@ st.markdown("""
         color: #FFFFFF;
     }
 
-    /* Bara TOTAL lipită de antetul tabelului */
     .total-bar-container {
         background-color: #2B2B2B;
         border: 1px solid #4A4A4A;
@@ -39,7 +38,6 @@ st.markdown("""
         font-weight: 700;
     }
 
-    /* Lipire tabel editabil de bara TOTAL */
     [data-testid="stDataFrame"] {
         margin-top: 0px !important;
         border-top-left-radius: 0px !important;
@@ -53,7 +51,6 @@ st.markdown("""
         border-top: none !important;
     }
 
-    /* Stil buton salvare */
     div.stButton > button[kind="primary"] {
         background-color: #244D19 !important;
         color: #FFFFFF !important;
@@ -222,16 +219,7 @@ st.markdown(f"""
 
 dis = st.column_config.TextColumn(disabled=True)
 edt = st.column_config.TextColumn(disabled=False)
-st.data_editor(
-    df_v,
-    column_config={
-        "Dată Scadență": dis,
-        "Sold Inițial": dis,
-        "Rată Lunară Plătită": edt,
-        "Dobândă Lunară (7.5%)": dis,
-        "Capital Rambursat": dis,
-        "Plată Anticipată": edt,
-        "Comision 1%": edt,
-        "Sold Rămas": dis
-    },
-    use_container_width=True,
+st.data_editor(df_v, column_config={"Dată Scadență": dis, "Sold Inițial": dis, "Rată Lunară Plătită": edt, "Dobândă Lunară (7.5%)": dis, "Capital Rambursat": dis, "Plată Anticipată": edt, "Comision 1%": edt, "Sold Rămas": dis}, use_container_width=True, height=min(750, max(220, (len(df_v) + 1) * 38)), hide_index=True, key="ed", on_change=on_edit)
+
+if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
+    if save_github(st.session_state.df_baza):
