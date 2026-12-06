@@ -223,3 +223,4 @@ st.data_editor(df_v, column_config={"Dată Scadență": dis, "Sold Inițial": di
 
 if st.button("💾 Salvează Permanent pe GitHub", type="primary"):
     if save_github(st.session_state.df_baza):
+                st.success("✅ Modificările au fost salvate permanent!")
