@@ -15,7 +15,6 @@ st.markdown("""
         color: #FFFFFF;
     }
 
-    /* Container tabel complet (TOTAL + Antet + Rânduri verzi) */
     .custom-table-wrapper {
         width: 100%;
         overflow-x: auto;
@@ -32,7 +31,6 @@ st.markdown("""
         text-align: left;
     }
 
-    /* Rândul TOTAL lipit sus */
     .custom-table tr.total-row {
         background-color: #2B2B2B;
         border-bottom: 2px solid #32CD32;
@@ -48,7 +46,6 @@ st.markdown("""
         letter-spacing: 0.5px;
     }
 
-    /* Capul de tabel (Antetul) */
     .custom-table thead th {
         background-color: #2B2B2B;
         color: #32CD32;
@@ -59,7 +56,6 @@ st.markdown("""
         white-space: nowrap;
     }
 
-    /* Rândurile alternate în cele două nuanțe de verde din Google Sheets */
     .custom-table tbody tr:nth-child(odd) {
         background-color: #1B3B13;
     }
@@ -78,7 +74,6 @@ st.markdown("""
         white-space: nowrap;
     }
 
-    /* Stil buton salvare */
     div.stButton > button[kind="primary"] {
         background-color: #244D19 !important;
         color: #FFFFFF !important;
@@ -211,45 +206,46 @@ def calculeaza(df_baza):
 st.session_state.df_baza = load_github() if "df_baza" not in st.session_state else ensure_cols(st.session_state.df_baza)
 df_v, dob_ec, luni_sc = calculeaza(st.session_state.df_baza)
 
-# Calcul totaluri
 tot_rata = sum(pnum(x) for x in df_v['Rată Lunară Plătită'])
 tot_dob = sum(pnum(x) for x in df_v['Dobândă Lunară (7.5%)'])
 tot_cap = sum(pnum(x) for x in df_v['Capital Rambursat'])
 tot_ant = sum(pnum(x) for x in df_v['Plată Anticipată'])
 tot_com = sum(pnum(x) for x in df_v['Comision 1%'])
 
-# Construire tabel HTML cu rândul TOTAL lipit de antet și rânduri alternate verzi
-rows_html = ""
-for _, r in df_v.iterrows():
-    rows_html += f"""
-    <tr>
-        <td>{r['Dată Scadență']}</td>
-        <td>{r['Sold Inițial']}</td>
-        <td>{r['Rată Lunară Plătită']}</td>
-        <td>{r['Dobândă Lunară (7.5%)']}</td>
-        <td>{r['Capital Rambursat']}</td>
-        <td>{r['Plată Anticipată']}</td>
-        <td>{r['Comision 1%']}</td>
-        <td>{r['Sold Rămas']}</td>
-    </tr>
-    """
+cols_list = ["Dată Scadență", "Sold Inițial", "Rată Lunară Plătită", "Dobândă Lunară (7.5%)", "Capital Rambursat", "Plată Anticipată", "Comision 1%", "Sold Rămas"]
 
-table_html = f"""
-<div class="custom-table-wrapper">
-    <table class="custom-table">
-        <thead>
-            <tr class="total-row">
-                <td class="total-title">TOTAL</td>
-                <td style="color:#888888;">—</td>
-                <td>{tot_rata:,.2f} €</td>
-                <td>{tot_dob:,.2f} €</td>
-                <td>{tot_cap:,.2f} €</td>
-                <td>{tot_ant:,.2f} €</td>
-                <td>{tot_com:,.2f} €</td>
-                <td style="line-height: 1.3;">
-                    <span style="color: #32CD32;">Economisit: {dob_ec:,.2f} €</span><br>
-                    <span style="color: #FFFFFF;">Durată: -{luni_sc} luni</span>
-                </td>
-            </tr>
-            <tr>
-                <th>Dată Scadență</th>
+html_parts = [
+    '<div class="custom-table-wrapper"><table class="custom-table"><thead>',
+    '<tr class="total-row">',
+    '<td class="total-title">TOTAL</td>',
+    '<td style="color:#888888;">—</td>',
+    f'<td>{tot_rata:,.2f} €</td>',
+    f'<td>{tot_dob:,.2f} €</td>',
+    f'<td>{tot_cap:,.2f} €</td>',
+    f'<td>{tot_ant:,.2f} €</td>',
+    f'<td>{tot_com:,.2f} €</td>',
+    f'<td style="line-height: 1.3;"><span style="color: #32CD32;">Economisit: {dob_ec:,.2f} €</span><br><span style="color: #FFFFFF;">Durată: -{luni_sc} luni</span></td>',
+    '</tr><tr>'
+]
+
+for col in cols_list:
+    html_parts.append(f'<th>{col}</th>')
+
+html_parts.append('</tr></thead><tbody>')
+
+for _, r in df_v.iterrows():
+    html_parts.append('<tr>')
+    for col in cols_list:
+        html_parts.append(f'<td>{r[col]}</td>')
+    html_parts.append('</tr>')
+
+html_parts.append('</tbody></table></div>')
+st.markdown("".join(html_parts), unsafe_allow_html=True)
+
+with st.expander("✏️ Editează Rate / Plăți Anticipate", expanded=False):
+    def on_edit():
+        for idx_s, sch in st.session_state["ed"]["edited_rows"].items():
+            i = int(idx_s)
+            if "Rată Lunară Plătită" in sch: st.session_state.df_baza.loc[i, "Rată Lunară Plătită"] = pnum(sch["Rată Lunară Plătită"])
+            if "Plată Anticipată" in sch:
+                an = pnum(sch["Plată Anticipată"])
